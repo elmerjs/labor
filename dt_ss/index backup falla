@@ -1,0 +1,254 @@
+<!doctype html>
+
+<?php require('../include/header.php'); 
+            // $periodo=$_GET["vigencia"];
+            ?>
+<html lang="en">
+  <head>
+     <title>Gestión Resoluciones.</title>  
+       <?php include('../../labor/modal_agregar.php');?>     
+      <link rel="stylesheet" media="screen" href="../css/cssprueban2.css" >
+       <link rel="stylesheet" media="screen" href="../css/modal3.css" >
+           <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.2.0/jquery.min.js"></script>  
+           <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.6/css/bootstrap.min.css" />  
+           <script src="https://cdn.datatables.net/1.10.12/js/jquery.dataTables.min.js"></script>  
+           <script src="https://cdn.datatables.net/1.10.12/js/dataTables.bootstrap.min.js"></script>   
+            <script defer src="https://use.fontawesome.com/releases/v5.5.0/js/all.js" integrity="sha384-GqVMZRt5Gn7tB9D9q7ONtcp4gtHIUEW/yG7h98J7IpE3kpi+srfFyyB/04OV6pG0" crossorigin="anonymous"></script>
+           <link rel="stylesheet" href="https://cdn.datatables.net/1.10.12/css/dataTables.bootstrap.min.css" />  
+         <link rel="stylesheet" type="text/css" href="../css/bootstrap2.min.css"> 
+           
+    
+
+
+<!-- Latest minified bootstrap js -->
+<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
+    
+    
+    </head> 
+    
+ 
+        
+    
+   <body>  
+    	   <br>
+          <br>
+            <br>
+            <br>
+            <br>
+             <div class="container">  
+                 <div id="listh"> <h3><?php  echo "Consulta Resoluciones "; ?> </h3>
+                 
+                 </div>
+                 <div class="table-buttons">
+  
+</div>
+    <div class="container">
+       <div class="row">
+           
+           <div class="col-lg-12">
+               
+           
+            <table id="tablaUsuarios" class="table table-striped table-bordered table-condensed" style="width:100%">
+                
+                <thead class="text-center">
+                <tr>
+                   
+                    <th>Resolución</th>
+                    <th>id</th>
+                    <th>Fecha</th>
+                    <th>Vinculación</th>                                
+                     <th>Periodo</th> 
+                    <th>Vigencia</th>
+                    
+                    <th >Resolución</th>
+                    <th>Notificar</th>
+                    
+                    <th>Edit</th>
+                  </tr>
+                </thead>
+                <td></td>
+            </table>   
+               
+          
+               
+               
+           </div>
+       </div> 
+    </div>
+                 
+                   <!--  opcoin js -->
+   	   <!-- 	<div class='col-xs-1'>
+			<h3 class='text-right'>		
+				<button type="button" class="btn btn-default" data-toggle="modal" data-target="#dataRegister"><i class='glyphicon glyphicon-plus'></i> Agregar Resolución</button>
+			</h3>
+		</div>	
+            -->     
+                 
+              <!-- otra opcoin js -->
+                 
+         
+  <button id="abrirModal" class="btn btn-default" >Abrir Modal</button>
+  <!-- Ventana modal, por defecto no visiblel -->
+  
+                 <form id="guardarDatos">
+    <div id="ventanaModal" class="modal">
+    <div class="contenido-modal"   >
+        <span class="cerrar">&times;</span>
+        <h2>Ventana modal</h2>
+        
+      <div class="modal-body" align = "center">
+			<div id="datos_ajax_register"></div>
+          <div class="form-row">
+        <div class="form-group col-md-8">
+            <label for="numero_resolucion" class="control-label">Número de Resolución:</label>
+            <input type="text" id="numero_resolucion" class="form-control" name="numero_resolucion" required>
+        </div>
+        <div class="form-group col-md-4">
+            <label for="Fecha_resolucion" class="control-label">Fecha de Resolución:</label>
+            <input type="date" id="Fecha_resolucion" class="form-control" name="Fecha_resolucion" required>
+        </div>
+                     
+    </div>
+
+          
+          <div class="form-row">
+        <div class="form-group col-md-8">
+            <label for="Vicerrector"  class="control-label">Vicerrector:</label>
+            <input type="text" id="Vicerrector" class="form-control" name="Vicerrector" required>
+        </div>
+        <div class="form-group col-md-4">
+            <label for="Encargo" class="control-label">Encargo:</label>
+            <select id="Encargo" name="Encargo" class="form-control" required>
+                 <option value="No">No</option>
+                <option value="Si">Si</option>
+               
+            </select>
+        </div>
+              
+          </div>    
+          
+		  <div class="form-row">
+        <div class="form-group col-md-6">
+            <label for="Reviso" class="control-label">Revisó:</label>
+            <input type="text" id="Reviso" class="form-control" name="Reviso" required>
+        </div>
+        <div class="form-group col-md-6">
+            <label for="Elaboro" class="control-label">Elaboró:</label>
+            <input type="text" id="Elaboro" name="Elaboro" class="form-control" required>
+        </div>
+    </div>
+    
+      		  <div class="form-row">
+        <div class="form-group col-md-6">
+            <label for="vigencia" class="control-label">Vigencia:</label>
+            <input type="text" id="vigencia" class="form-control" name="vigencia" required>
+        </div>
+        <div class="form-group col-md-6">
+            <label for="periodo" class="control-label">Periodo:</label>
+            <select id="periodo" name="periodo" class="form-control" required>
+                        <option value="i">I</option>
+                        <option value="ii">II</option>
+                    </select>
+        </div>
+    </div>
+    
+          
+       <div class="form-group col-md-13">
+            <label for="vinculacion" class="control-label">Tipo nomina:</label>
+            <select id="vinculacion" name="vinculacion" class="form-control" required>
+                <option value="catedra">Cátedra</option>
+                <option value="ocasional">Ocasional</option>
+               
+            </select>
+        </div>
+          
+      </div>
+        
+           <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+        <button type="submit" class="btn btn-primary">Guardar datos</button>
+      </div>
+    
+        
+    </div>
+  </div></form>
+               <!-- terminaotra opcoin js -->   
+                 
+    	<script src="../../labor/js/modal3.js"></script>
+
+    <!-- jQuery first, then Popper.js, then Bootstrap JS -->
+   
+    <script>
+        $(document).ready(function(){
+           $("#tablaUsuarios").DataTable({
+
+                 
+
+              "processing": true,
+              "serverSide": true,
+              "sAjaxSource": "ServerSide/serversideUsuarios.php",
+               
+            
+           
+               
+             
+              "columnDefs":[
+                  
+                  {
+                  "targets": -1,
+                   "data": function (data, type, row, meta) {
+                                             return '<a href="../../bdproyectosu/actualizatercero.php?id_tercero=' +data[2] + '"<button> <i class="far fa-edit"></i></button>' + '</a>';
+                                     },
+                  
+                 
+              },
+                  {
+                  "targets": -3,
+                   "data": function (data, type, row, meta) {
+                                             return '<a href="../../labor/resolucion.php?id=' +data[1]  + '"<button> <i class="far fa-file-pdf"></i></button>' + '</a>';
+                                     },
+                  
+                 
+              },
+                  {
+                  "targets": -2,
+                   "data": function (data, type, row, meta) {
+                                             return '<a href="INAHIBLITAR enviar-correo.php?destinatario=' +data[2] + '&email=' +data[8] + '" <button> <i class="far fa-paper-plane"></i></button>' + '</a>';
+                                     },
+                  
+                 
+              },
+                            
+                           
+                            
+             {
+                  "targets":0,
+                   "data": function (data, type, row, meta) {
+                                             return '<a href="../listardocentes.php?numero=' +data[1] +  '" style="text-decoration:yes;color:#8A0002" class="link">' + data[0] + '</a>';
+                                     },
+                 
+              }              
+                           
+                           
+                           
+                           
+                           
+                           ]   
+               
+           }); 
+            
+   
+        });
+    </script>  
+                 
+               
+       </div>
+       
+    
+
+
+       
+  </body>
+</html>
+
+

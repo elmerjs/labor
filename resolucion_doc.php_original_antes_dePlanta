@@ -1,0 +1,711 @@
+<?php 
+require 'vendor/autoload.php';
+require 'cn.php'; // Archivo para la conexión a la base de datos
+
+use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\IOFactory;
+use PhpOffice\PhpWord\Style\Language;
+use PhpOffice\PhpWord\SimpleType\Jc;
+// Definir estilos de texto para las celdas de la tabla
+$paragraphStyle = array('spaceAfter' => 0, 'spaceBefore' => 0, 'spacing' => 0);
+$anioactual = date('Y');
+
+$cellTextStyle = array('size' => 9, 'name' => 'Arial');
+$cellTextStyleb = array('size' => 8, 'name' => 'Arial');
+$cellTextStylef = array('size' => 6, 'name' => 'Arial');
+$boldCellTextStyle = array_merge($cellTextStyle, ['bold' => true]);
+
+// Estilos para la celda del encabezado de la tabla
+$headerCellStyle = array('bgColor' => '#f2f2f2');
+// Crear una nueva instancia de PHPWord
+$phpWord = new PhpWord();
+
+// Configurar el idioma del documento a español
+$phpWord->getSettings()->setThemeFontLang(new Language(Language::ES_ES));
+
+// Configurar la sección con tamaño oficio y márgenes personalizados
+$sectionStyle = [
+    'paperSize' => 'Folio',
+    'marginTop' => 3000, // 5 cm
+    'marginLeft' => 1701,//1162, // 2,5 cm
+    'marginRight' => 1701,//1132, // 2,5 cm
+    'marginBottom' => 1417, // 2,5 cm
+];
+$section = $phpWord->addSection($sectionStyle);
+
+// Añadir un encabezado
+$header = $section->addHeader();
+$table = $header->addTable();
+$table->addRow();
+// Primera celda para la imagen alineada a la izquierda
+$cellLeft = $table->addCell(8000);
+$cellLeft->addImage(
+    'img/encabezadob.png',
+    ['width' => 170, 'alignment' => Jc::LEFT]
+);
+
+// Segunda celda para el número de página alineado a la derecha
+$cellRight = $table->addCell(4000);
+$cellRight->addPreserveText(
+    '{PAGE}', 
+    array('size' => 9, 'italic' => true, 'name' => 'Arial'),
+    array('alignment' => Jc::RIGHT, 'spaceAfter' => 0)
+);
+$id_res = $con->real_escape_string($_GET['id'] ?? '44');
+
+$consultaresb = "
+    SELECT resolucion.numero_resolucion, resolucion.Fecha_resolucion
+    FROM resolucion 
+    JOIN vicerrector ON vicerrector.CC = resolucion.Vicerrector 
+    WHERE resolucion.Id_resolucion = '$id_res'
+";
+
+$resultadoresb = $con->query($consultaresb);
+
+if ($resultadoresb->num_rows > 0) {
+    $rowb = $resultadoresb->fetch_assoc();
+    $resb = $rowb['numero_resolucion']; // Número de la resolución
+    $yresb = $rowb['Fecha_resolucion']; // Número de la resolución
+    $anioresb = date('Y', strtotime($yresb)); // Extraer solo el año
+
+} else {
+    echo "No se encontró la resolución con el ID especificado.";
+}
+
+
+// Añadir otra fila para la resolución en el encabezado
+$table->addRow();
+$cell = $table->addCell(12000); // Celda abarcando todo el ancho
+$cell->addText(
+    'Continuación Resolución CIARP '. $resb. ' de ' . $anioresb,
+    array('size' => 9, 'italic' => true, 'name' => 'Arial'),
+    array('alignment' => Jc::LEFT, 'spaceAfter' => 0)
+);
+// Añadir un pie de página
+$footer = $section->addFooter();
+$table = $footer->addTable();
+$table->addRow();
+$cell = $table->addCell(10000);
+$cell->addImage(
+    'img/PIEb.png',
+    ['width' => 430, 'alignment' => Jc::LEFT]
+);
+
+// Preparar la consulta SQL asegurando la variable contra inyección
+
+// Consultar facultades
+$consultaf = "SELECT DISTINCT Facultad FROM docentes WHERE docentes.Resolucion = '$id_res' ORDER BY Facultad ASC";
+$resultadof = $con->query($consultaf);
+
+// Consultar datos de la resolución y vicerrector
+$consultares = "
+    SELECT * FROM resolucion 
+    JOIN vicerrector ON vicerrector.CC = resolucion.Vicerrector 
+    WHERE Id_resolucion = '$id_res'
+";
+$resultadores = $con->query($consultares);
+
+if ($resultadores->num_rows > 0) {
+    $row = $resultadores->fetch_assoc();
+    $res = $row['numero_resolucion'];
+    $vincula = $row['Vinculacion'];
+
+    $vice = $row['NOMBRE'];
+    $elaboro = $row['Elaboro'];
+    $reviso = $row['Reviso'];
+    $sexo = $row['SEXO'];
+    $vigencia = $row['Vigencia'];
+
+    $cargov = $sexo === "F" ? "Vicerrectora Académica" : "Vicerrector Académico";
+    $fecha = $row['Fecha_resolucion'];
+    $fechaComoEntero = strtotime($fecha);
+    $dia = date("d", $fechaComoEntero);
+    $mes = date("m", $fechaComoEntero);
+    $anio = date("Y", $fechaComoEntero);
+
+    $meses = [
+        '01' => 'enero', '02' => 'febrero', '03' => 'marzo', '04' => 'abril',
+        '05' => 'mayo', '06' => 'junio', '07' => 'julio', '08' => 'agosto',
+        '09' => 'septiembre', '10' => 'octubre', '11' => 'noviembre', '12' => 'diciembre'
+    ];
+    $fecha_letras = $dia . ' de ' . $meses[$mes] . ' de ' . $anio;
+ $dia_mes = $dia . ' de ' . $meses[$mes];
+switch ($row['Vinculacion']) {
+    case "Catedra":
+        $vincul ="Catedráticos";
+        break;
+    case "Ocasional":
+        $vincul ="Ocasionales";;
+        break;
+    case "Planta":
+       $vincul ="Planta";;
+        break;
+}
+
+    // Añadir el contenido inicial
+    $section->addText('4-4.5', ['bold' => true, 'size' => 11]);
+ $section->addText(
+    'RESOLUCIÓN CIARP Nº ' . $res . ' de ' . $anio, 
+    ['bold' => true, 'size' => 11], 
+    ['alignment' => Jc::CENTER, 'spaceAfter' => 0]
+);
+
+$section->addText(
+    '(' . $dia_mes . ')', // Agrega la fecha entre paréntesis
+    ['bold' => true, 'size' => 11], 
+    ['alignment' => Jc::CENTER, 'spaceAfter' => 0]
+);
+    // Espacio antes del cuerpo
+$section->addText(
+    "", 
+    [], 
+    ['spaceAfter' => 300] // Ajusta el espacio como desees (300 = 30 puntos)
+);
+// Texto del cuerpo
+$paragraphStyle = ['alignment' => Jc::BOTH, 'spaceAfter' => 150];
+
+// Primer párrafo
+$textRun1 = $section->addTextRun($paragraphStyle);
+$textRun1->addText(
+    'Por la cual se reconocen puntos por TÍTULOS, CATEGORÍA, EXPERIENCIA Y PRODUCTIVIDAD ACADÉMICA, a profesores temporales de la Universidad del Cauca.',
+    ['size' => 11]
+);
+
+// Segundo párrafo
+$textRun2 = $section->addTextRun($paragraphStyle);
+$textRun2->addText(
+    'EL COMITÉ INTERNO DE ASIGNACIÓN Y RECONOCIMIENTO DE PUNTAJE DE LA UNIVERSIDAD DEL CAUCA en ejercicio de la competencia conferida por el Acuerdo Superior 052 del 2014, artículo 1, parágrafo 1 y',
+    ['size' => 11]
+);
+$section->addText(
+    "", 
+    [], 
+    ['spaceAfter' => 300] // Ajusta el espacio como desees (300 = 30 puntos)
+);
+
+    // Texto "CONSIDERANDO"
+    $section->addText(
+        'C O N S I D E R A N D O   Q U E:', 
+        ['bold' => true, 'size' => 11], 
+        ['alignment' => Jc::CENTER, 'spaceAfter' => 540]
+    );
+
+    // Estilo para párrafos justificados
+$paragraphStyleJustify = ['alignment' => Jc::BOTH, 'spaceAfter' => 150];
+// Estilo para párrafos alineados a la izquierda
+$paragraphStyleLeft = ['alignment' => Jc::LEFT, 'spaceAfter' => 150];
+
+// Agregar el primer párrafo justificado
+$textRun1 = $section->addTextRun($paragraphStyleJustify);
+$textRun1->addText(
+    'El Estatuto del Profesor Universitario  Acuerdo 024 de 1993, reglamenta las funciones del Comité Interno de Asignación y Reconocimiento de Puntaje  CIARP, conforme a las disposiciones del Decreto 1279 de 2002, cuya competencia para las decisiones de reconocimiento y asignación de puntaje fue delegada por el Rector de la Universidad del Cauca a la Vicerrectora Académica mediante Resolución 698 de 2022, modificada por la Resolución 0243 de 2023.',
+    ['size' => 11]
+);
+
+// Salto de línea antes del siguiente párrafo (sin justificación)
+$section->addText("", [], $paragraphStyleLeft);
+
+// Agregar el segundo párrafo justificado
+$textRun2 = $section->addTextRun($paragraphStyleJustify);
+$textRun2->addText(
+    'El Estatuto del Profesor prevé que la función del Comité Interno de Asignación y Reconocimiento de Puntaje - CIARP de la Universidad del Cauca, es asignar y reconocer las bonificaciones, puntos salariales por títulos, categorías, experiencia calificada y producción académica por los pares externos, con base en los criterios del Decreto 1279  de 2002 y las normas universitarias que para estos efectos se promulguen, según lo dispone el Acuerdo Superior Nº 51 de 2002.',
+    ['size' => 11]
+);
+
+// Salto de línea antes del siguiente párrafo (sin justificación)
+$section->addText("", [], $paragraphStyleLeft);
+
+// Agregar el tercer párrafo justificado
+$textRun3 = $section->addTextRun($paragraphStyleJustify);
+/*$textRun3->addText(
+    'El Acuerdo Superior N°043 de 2014, establece el sistema de remuneración y vinculación de profesores ' . $vincul . ' para los programas de pregrado de la Universidad del Cauca.',
+    ['size' => 12]
+);*/
+if ($vincul === "Ocasionales") {
+    $textRun3->addText(
+        'El Acuerdo Superior N°052 del 26 de septiembre de 2014, modificó parcialmente el Acuerdo Superior N° 017 de 2009, que define el sistema de vinculación y remuneración de los profesores '.$vincul.' en la Universidad del Cauca',
+        ['size' => 11]
+    );
+} elseif ($vincul === "Catedráticos") {
+    $textRun3->addText(
+        'El Acuerdo Superior N°043 de 2014, establece el sistema de remuneración y vinculación de profesores Catedráticos para los programas de pregrado de la Universidad del Cauca',
+        ['size' => 11]
+    );
+}
+        
+$section->addText("", [], $paragraphStyleLeft);
+
+   // Estilo para párrafos justificados
+$paragraphStyleJustify = ['alignment' => Jc::BOTH, 'spaceAfter' => 150];
+// Estilo para el título centrado
+$paragraphStyleCenter = ['alignment' => Jc::CENTER, 'spaceAfter' => 300];
+
+
+// Primer párrafo
+$textRun1 = $section->addTextRun($paragraphStyleJustify);
+$textRun1->addText(
+    'La Universidad del Cauca, acorde con las necesidades institucionales vinculará a unos profesores ' . $vincul . ' para el cumplimiento de sus fines y misión.',
+    ['size' => 11]
+);
+
+// Salto de línea (fuera del TextRun)
+$section->addTextBreak(); 
+
+// Segundo párrafo (nuevo TextRun)
+$textRun2 = $section->addTextRun($paragraphStyleJustify);
+$textRun2->addText(
+    'Los profesores ' . $vincul . ' a vincular para el ' . $row['Periodo'] . ' periodo académico del ' . $vigencia . ', les fue estudiado el puntaje salarial por los miembros del CIARP, en sesión del ' . $fecha_letras . ', con la información remitida por las facultades.',
+    ['size' => 11]
+);
+// Línea vacía antes de la sección de resolución
+$section->addText("", [], ['alignment' => Jc::LEFT, 'spaceAfter' => 150]);
+
+// Título "RESUELVE"
+$section->addText(
+    'RESUELVE:',
+    ['bold' => true, 'size' => 11],
+    $paragraphStyleCenter
+);
+
+// Artículo primero
+$textRun2 = $section->addTextRun($paragraphStyleJustify);
+
+    
+   if ($vincul === "Ocasionales") {
+    $conforme = "conforme a lo previsto en el Acuerdo Superior N° 017 de 2009 y el Acuerdo Superior N° 052 del 2014, artículo 2";
+} elseif ($vincul === "Catedráticos") {
+    $conforme = "conforme a lo previsto en los artículos 5 y 6 del Acuerdo 043 del 7 de julio de 2014";
+}
+   $textRun2->addText(
+    'ARTÍCULO PRIMERO: ', // Texto en negrilla
+    ['size' => 11, 'bold' => true]
+);
+
+$textRun2->addText(
+    'Reconocer los puntos para la base salarial de los profesores ' . $vincul . ' que se vincularán para el ' . $row['Periodo'] . ' periodo académico de ' . $vigencia . ', relacionada a continuación; asignando los siguientes puntos avalados por el CIARP, los cuales producirán efectos a partir de su vinculación, ' . $conforme . '.',
+    ['size' => 11]
+);
+   
+        
+    
+    
+    require 'cn.php';
+
+
+$consultaf = "SELECT distinct Facultad FROM docentes where docentes.Resolucion= '$id_res'  order by Facultad ASC";
+//$resultado = $mysqli  -> query($consulta);
+$resultadof = $con->query($consultaf);
+$fontStyleb = array('name' => 'Arial', 'size' => 10);
+$fontStylec = array('name' => 'Arial', 'bold' => true,'size' => 10);
+
+$paragraphStyleb = array('spaceBefore' => 50, 'spaceAfter' => 10, 'lineHeight' => 1);
+
+// !!! INICIO: Definir el estilo de separador mínimo
+$separadorMinimo = array('spaceBefore' => 0, 'spaceAfter' => 0, 'spacing' => 0, 'lineHeight' => 1);
+// !!! FIN: Definir el estilo de separador mínimo
+
+while ($row = $resultadof -> fetch_assoc()){
+    
+        $fac = $row['Facultad'];  
+$fac = mb_strtoupper($fac, 'UTF-8'); // Convierte correctamente a mayúsculas
+
+    $section->addText( $fac, $fontStylec, $paragraphStyleb);
+
+    
+        $consultad = "SELECT distinct Depto FROM docentes where Facultad = '$fac' and docentes.Resolucion= '$id_res'  order by Depto ASC";
+        //$resultado = $mysqli  -> query($consulta);
+        $resultadod = $con->query($consultad);
+    
+    
+
+
+if (!$resultadod) {
+    die('Error en la consulta: ' . $con->error);
+}
+while ($rowtipo = $resultadod->fetch_assoc()) {
+    $tipo_d = $rowtipo['Depto'];
+
+    $consulta = "
+    SELECT 
+        cedula, 
+        nombre, 
+        docentes.Puntosestudio AS puntos_est_pre, 
+        docentes.puntosestudiop AS puntos_est_pos, 
+        puntoscategoria, 
+        puntosexper, 
+        categoria AS categsola, 
+        SUM(COALESCE(puntosprodasig, 0)) AS puntos_est_prod, 
+        CONCAT(categoria, '=', puntosexper) AS categ, 
+        docentes.titulo AS titu, 
+        docentes.produccion_academica AS producc,         
+        docentes.asignado AS total,
+        CASE 
+            WHEN fecha IS NULL OR fecha = '' THEN '-' 
+            ELSE fecha 
+        END AS fech
+    FROM 
+        docentes
+    WHERE Facultad = '$fac' and
+        Depto = '$tipo_d' AND docentes.Resolucion = '$id_res'
+    GROUP BY 
+        cedula, puntosexper, categoria;
+    ";
+
+    $resultadot = $con->query($consulta);
+
+    if (!$resultadot) {
+        die('Error en la consulta: ' . $con->error);
+    }
+         //   $section->addText('', $fontStyleb, $paragraphStyleb);
+$paragraphStylez = array('spaceBefore' => 50, 'spaceAfter' => 0, 'lineHeight' => 1);
+
+    $section->addText('DEPARTAMENTO DE ' . $tipo_d, $fontStylec, $paragraphStylez);
+
+    // Estilo de la tabla
+    $styleTable = array(
+        'borderSize' => 6,
+        'borderColor' => '999999',
+        'cellMargin' => 60, // Margen interno de las celdas (en unidades twips)
+    );
+
+    $phpWord->addTableStyle('ColspanRowspan', $styleTable);
+    //$table = $section->addTable('ColspanRowspan'); // La tabla se añade dentro del foreach de profesores
+
+                             //global $vincula;
+
+       switch ($vincul) 
+                                        {
+                                        
+                                       
+case "Catedráticos":
+    {
+        // Define a paragraph style for the titles with no extra spacing
+        $compactParagraphStyle = ['spaceAfter' => 0, 'spaceBefore' => 0, 'lineHeight' => 1.0];
+
+        // Procesar las filas
+        foreach ($resultadot as $row) {
+            // !!! INICIO DE CORRECCIÓN: Separar tablas sin párrafo grande (cambio #1)
+            // ANTES: $section->addTextBreak(1);
+            $section->addText('', $fontStyleb, $separadorMinimo); // <-- APLICACIÓN DEL ESTILO MÍNIMO
+            // !!! FIN DE CORRECCIÓN
+            
+            $table = $section->addTable('ColspanRowspan');
+            $table->setWidth('100%');
+
+            // Encabezados de la tabla para cada registro (repeated for each new table)
+            $table->addRow(300, ['exactHeight' => true]); // Altura exacta de 300 twips (~0.5 cm)
+            $table->addCell(1500)->addText('CÉDULA', ['bold' => true], $cellTextStyleb);
+            $table->addCell(4200)->addText('NOMBRE', ['bold' => true], $cellTextStyleb);
+            $table->addCell(1050)->addText('ESTUDIO', ['bold' => true], $cellTextStyleb);
+            $table->addCell(1200)->addText('CATEGORÍA', ['bold' => true], $cellTextStyleb);
+            $table->addCell(1050)->addText('TOTAL', ['bold' => true], $cellTextStyleb);
+
+            $cedula = $row['cedula'];
+            $nombre = mb_strtoupper($row['nombre'], 'UTF-8');
+            $puntos_est_pre = !empty($row['puntos_est_pre']) ? $row['puntos_est_pre'] : 0;
+            $puntos_est_pos = !empty($row['puntos_est_pos']) ? $row['puntos_est_pos'] : 0;
+            $puntoscategoria = !empty($row['puntoscategoria']) ? $row['puntoscategoria'] : 0;
+            $puntosexper = !empty($row['puntosexper']) ? $row['puntosexper'] : 0;
+
+            // Calcular suma total
+            $total_suma = $puntos_est_pre + $puntos_est_pos + $puntoscategoria + $puntosexper;
+
+            // Agregar valores a la tabla
+            $table->addRow(300, ['exactHeight' => true]); // Altura exacta de 300 twips (~0.5 cm)
+            $table->addCell(1500)->addText($cedula, $cellTextStyle, ['align' => 'left']);
+            $table->addCell(4200)->addText($nombre, $cellTextStyle, ['align' => 'left']);
+            $table->addCell(1050)->addText($puntos_est_pos, $cellTextStyle, ['align' => 'center']);
+            $table->addCell(1200)->addText($row['categ'], $cellTextStyle, ['align' => 'center']);
+            $table->addCell(1050)->addText(number_format($total_suma, 1), $cellTextStyle, ['align' => 'center']);
+
+            $titu = $row['titu'];
+
+            // Clean up the 'titu' string
+            $titu = preg_replace('/^-{10,}$/m', " \n", $titu);
+            $titu = preg_replace('/^Fecha de Graduación: (.*?)(?:\r?\n|\r)?/m', '$1', $titu);
+            $titu = preg_replace('/^País de Estudio: (.*?)(?:\r?\n|\r)?/m', '$1', $titu);
+            $titu = preg_replace('/^Institución de Estudio: (.*?)(?:\r?\n|\r)?/m', '$1', $titu);
+            $titu = preg_replace('/^Resolución de Convalidación:\s*(?=Título Convalidado:|$)(?:\r?\n|\r)?/m', '', $titu);
+            $titu = preg_replace('/^Título Convalidado:\s*(?=\r?\n|$)/m', '', $titu);
+            $titu = preg_replace('/^Resolución CIARP:.*(?:\r?\n|\r)?/m', '', $titu);
+            $titu = preg_replace('/^Puntos:.*(?:\r?\n|\r)?/m', '', $titu);
+            $titu = preg_replace('/^Reconocido:.*(?:\r?\n|\r)?/m', '', $titu);
+            $titu = preg_replace('/(\d{2}\/\d{2}\/\d{4}) COLOMBIA/', '$1', $titu);
+            
+            // !!! INICIO DE CORRECCIÓN: Limpiar newlines al final de la cadena de títulos
+            $titu = rtrim($titu, "\n\r"); 
+            // !!! FIN DE CORRECCIÓN
+
+            // Create a TextRun for titles within the cell
+            // Ensure the cell for titles spans all columns of the current table
+            $textRunCell = $table->addRow()->addCell(9000, ['gridSpan' => 5]);
+            $textRun = $textRunCell->addTextRun($compactParagraphStyle);
+
+            $lines = explode("\n", $titu);
+            $processedDegrees = [];
+            $currentDegreeLines = [];
+
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if (str_starts_with($line, 'Curso')) {
+                    continue; // Omit this line
+                }
+
+                // If a line starts with a degree type (Pregrado, Especialización, etc.)
+                // and we've already collected lines for a previous degree,
+                // then push the current degree's lines and start a new one.
+                if (preg_match('/^(Pregrado|Especialización|Maestría|Doctorado)\b/i', $line) && !empty($currentDegreeLines)) {
+                    $processedDegrees[] = implode(' ', $currentDegreeLines); // Join parts of the same degree with a space
+                    $currentDegreeLines = []; // Reset for the new degree
+                }
+                if (!empty($line)) {
+                    $currentDegreeLines[] = $line;
+                }
+            }
+            // Add the last collected degree
+            if (!empty($currentDegreeLines)) {
+                $processedDegrees[] = implode(' ', $currentDegreeLines);
+            }
+
+            // Now, iterate through the distinct degrees and add them to the TextRun
+            // Prepended with a discrete bullet point
+            $total_degrees = count($processedDegrees); // Obtener el total de títulos
+            
+            foreach ($processedDegrees as $index => $degreeText) { // Usar índice $index
+                $bullet = '• '; // A small, discrete bullet point character
+
+                // Add the bullet point with the text style, then the degree text
+                $textRun->addText($bullet . $degreeText, $cellTextStyle, ['align' => 'center']);
+                
+                // !!! INICIO DE CORRECCIÓN: Evitar salto de línea después del último título
+                if ($index < $total_degrees - 1) { 
+                    $textRun->addTextBreak(); // Add a line break after each distinct degree for separation
+                }
+                // !!! FIN DE CORRECCIÓN
+            }
+        }
+        break; // Exit the switch
+    }
+   case "Ocasionales":
+               
+                        {
+                                            
+    
+    // Procesar las filas
+    foreach ($resultadot as $row) {
+                 
+            // !!! INICIO DE CORRECCIÓN: Separar tablas sin párrafo grande (cambio #1)
+            // ANTES: $section->addTextBreak(1);
+            $section->addText('', $fontStyleb, $separadorMinimo); // <-- APLICACIÓN DEL ESTILO MÍNIMO
+            // !!! FIN DE CORRECCIÓN
+
+            $table = $section->addTable('ColspanRowspan');
+            $table->setWidth('100%');
+        // Encabezados de la tabla para cada registro
+$table->addRow(300, ['exactHeight' => true]); // Altura exacta de 300 twips (~0.5 cm)
+       $table->addCell(1100)->addText('CEDULA', $boldCellTextStyle, $paragraphStyle);
+$table->addCell(3850)->addText('NOMBRE', $boldCellTextStyle, $paragraphStyle);
+$table->addCell(500)->addText('PREG', $boldCellTextStyle, $paragraphStyle);
+$table->addCell(500)->addText('POSG', $boldCellTextStyle, $paragraphStyle);
+$table->addCell(600)->addText('CATG', $boldCellTextStyle, $paragraphStyle);
+$table->addCell(700)->addText('PROD', $boldCellTextStyle, $paragraphStyle);
+$table->addCell(700)->addText('EXPR', $boldCellTextStyle, $paragraphStyle);
+$table->addCell(700)->addText('TTAL', $boldCellTextStyle, $paragraphStyle);
+        $cedula = $row['cedula'];
+        $nombre = mb_strtoupper($row['nombre'], 'UTF-8');
+               $puntos_est_pre = !empty($row['puntos_est_pre']) ? $row['puntos_est_pre'] : 0;
+        $puntos_est_pos = !empty($row['puntos_est_pos']) ? $row['puntos_est_pos'] : 0;
+
+        $puntoscategoria = !empty($row['puntoscategoria']) ? $row['puntoscategoria'] : 0;
+        $puntosexper = !empty($row['puntosexper']) ? $row['puntosexper'] : 0;
+$categosimple =substr($row['categsola'], strrpos($row['categsola'], ' ')+1);
+        // Calcular suma total
+      
+
+        // Agregar valores a la tabla
+$table->addRow(300, ['exactHeight' => true]); // Altura exacta de 300 twips (~0.5 cm)
+        $table->addCell(1100)->addText($cedula, $cellTextStyle, ['align' => 'left']);
+        $table->addCell(3850)->addText($nombre, $cellTextStyle, ['align' => 'left']);
+       // $table->addCell(1000)->addText($categosimple, $cellTextStyle, ['align' => 'center']);
+        $table->addCell(500)->addText($puntos_est_pre, $cellTextStyle, ['align' => 'center']);
+        $table->addCell(500)->addText($puntos_est_pos, $cellTextStyle, ['align' => 'center']);
+
+        $table->addCell(600)->addText($puntoscategoria, $cellTextStyle, ['align' => 'center']);
+        $table->addCell(700)->addText($row['puntos_est_prod'], $cellTextStyle, ['align' => 'center']);
+        $table->addCell(700)->addText($row['puntosexper'], $cellTextStyle, ['align' => 'center']);
+
+        $table->addCell(700)->addText($row['total'], $cellTextStyle, ['align' => 'center']);
+
+        $titu = $row['titu'];
+
+        // Reemplazar líneas de guiones por un salto de línea
+        $titu = preg_replace('/^-{10,}$/m', " \n", $titu); // Usa un espacio seguido de un salto de línea para minimizar el impacto
+
+        // Eliminar "Fecha de Graduación:" y conservar solo el texto a su lado
+        $titu = preg_replace('/^Fecha de Graduación: (.*?)(?:\r?\n|\r)?/m', '$1', $titu);
+
+        // Eliminar "País de Estudio:" y conservar solo el texto a su lado
+        $titu = preg_replace('/^País de Estudio: (.*?)(?:\r?\n|\r)?/m', '$1', $titu);
+
+        // Eliminar "Institución de Estudio:" y conservar solo el texto a su lado
+        $titu = preg_replace('/^Institución de Estudio: (.*?)(?:\r?\n|\r)?/m', '$1', $titu);
+
+       // Eliminar "Resolución de Convalidación:" solo si no contiene información
+$titu = preg_replace('/^Resolución de Convalidación:\s*(?=Título Convalidado:|$)(?:\r?\n|\r)?/m', '', $titu);
+$titu = preg_replace('/\n\s*\n/', "\n", $titu); // Elimina saltos de línea duplicados
+
+// Eliminar "Título Convalidado:" solo si no contiene información
+$titu = preg_replace('/^Título Convalidado:\s*(?=\r?\n|$)/m', '', $titu);
+$titu = preg_replace('/\n\s*\n/', "\n", $titu); // Elimina saltos de línea duplicados
+
+        // Eliminar líneas que comienzan con "Resolución CIARP:", "Puntos:", o "Reconocido:"
+        $titu = preg_replace('/^Resolución CIARP:.*(?:\r?\n|\r)?/m', '', $titu);
+        $titu = preg_replace('/^Puntos:.*(?:\r?\n|\r)?/m', '', $titu);
+        $titu = preg_replace('/^Reconocido:.*(?:\r?\n|\r)?/m', '', $titu);
+
+        // Reemplazar saltos de línea por espacios, excepto donde hay una línea de guiones
+        $titu = preg_replace('/(?<!\n)\r?\n(?!-)/', ' ', $titu);
+
+        // Eliminar "COLOMBIA" si aparece después de las fechas
+        $titu = preg_replace('/(\d{2}\/\d{2}\/\d{4}) COLOMBIA/', '$1', $titu);
+
+        // Crear un TextRun para manejar los saltos de línea
+        $textRun = $table->addRow()->addCell(9050, ['gridSpan' => 8])->addTextRun($cellTextStyleb);
+        $titu = rtrim($titu, "\n\r"); // Limpia newlines al final
+
+        $lines = explode("\n", $titu);
+        $lastIndex = count($lines) - 1;
+        foreach ($lines as $index => $line) {
+             // Verificar si la línea comienza con "Curso"
+
+            $textRun->addText($line, $cellTextStyleb, ['align' => 'center']);
+            if ($index !== $lastIndex) {
+                $textRun->addTextBreak();
+            }
+        }   
+         $produc =  $row['producc'];
+if (!empty($produc)) {
+    $textRun = $table->addRow()->addCell(9050, ['gridSpan' => 8])->addTextRun($cellTextStyleb);
+
+    // Limpieza general
+    $produc = trim($produc);
+    $produc = preg_replace('/^-{10,}$/m', '', $produc);       // Eliminar líneas con guiones
+    $produc = preg_replace("/\n{3,}/", "\n\n", $produc);      // Evita más de dos saltos seguidos
+    $produc = preg_replace("/\n +/", "\n", $produc);          // Elimina espacios al inicio de líneas
+
+    // Separar en bloques por salto de línea doble (cada bloque = 1 producto)
+    $bloques = array_filter(array_map('trim', explode("\n\n", $produc)));
+    $total_bloques = count($bloques); // Contar cuántos bloques hay
+
+    foreach ($bloques as $i => $bloque) { // Usar índice $i
+        // Separar el bloque por líneas individuales
+        $lineas = explode("\n", $bloque);
+
+        foreach ($lineas as $j => $linea) {
+            $linea = trim($linea);
+            if ($j === 0) {
+                // Solo la primera línea lleva viñeta
+                $textRun->addText("* " . $linea, $cellTextStyleb, ['align' => 'left']);
+            } else {
+                // Las demás líneas normales, sin viñeta
+                $textRun->addTextBreak();
+                $textRun->addText($linea, $cellTextStyleb, ['align' => 'left']);
+            }
+        }
+
+        // !!! INICIO DE CORRECCIÓN: Evitar salto de línea después del último bloque de producción
+        if ($i < $total_bloques - 1) { 
+            $textRun->addTextBreak(1); // Salto entre productos
+        }
+        // !!! FIN DE CORRECCIÓN
+    }
+}
+    
+    }
+    break; // Salir del switch
+
+} //termina case ocasionales
+  }  //termina switch
+
+
+} //termina el while de las tablas 
+
+} //termina el while de las fac
+    
+    // Artículo segundo
+$textRun3 = $section->addTextRun($paragraphStyleJustify);
+$textRun3->addText(
+    'ARTÍCULO SEGUNDO: ', // Texto en negrilla
+    ['size' => 11, 'bold' => true]
+);
+
+$textRun3->addText(
+    'Notificar esta providencia a los profesores mencionados advirtiéndoles, que contra ésta procede el Recurso de Reposición ante la Vicerrectoría Académica (Comité CIARP) y en subsidio el de Apelación ante el Consejo Académico de la Universidad del Cauca, dentro de los diez (10) días siguientes a la fecha de la notificación.',
+    ['size' => 11]
+);
+
+// Artículo tercero
+$textRun4 = $section->addTextRun($paragraphStyleJustify);
+$textRun4->addText(
+    'ARTÍCULO TERCERO: ', // Texto en negrilla
+    ['size' => 11, 'bold' => true]
+);
+
+$textRun4->addText(
+    'Comunicar el presente acto administrativo a la División de Gestión del Talento Humano, para efectos del reconocimiento y efecto en la liquidación de la nómina.',
+    ['size' => 11]
+);
+
+// Fecha de expedición
+$textRun5 = $section->addTextRun($paragraphStyleJustify);
+$textRun5->addText(
+    'Se expide en Popayán, el ' . $fecha_letras . '.',
+    ['size' => 11]
+);
+
+// Línea vacía antes de la sección de cierre
+$section->addText("", [], ['alignment' => Jc::LEFT, 'spaceAfter' => 150]);
+
+// Título "COMUNÍQUESE, NOTIFÍQUESE Y CÚMPLASE"
+$section->addText(
+    'COMUNÍQUESE, NOTIFÍQUESE Y CÚMPLASE:',
+    ['bold' => true, 'size' => 11],
+    $paragraphStyleCenter
+);
+
+// Línea vacía antes del nombre
+$section->addText("", [], ['alignment' => Jc::LEFT, 'spaceAfter' => 0]);
+$section->addText("", [], ['alignment' => Jc::LEFT, 'spaceAfter' => 0]);
+
+// Definir el estilo de párrafo sin espaciado y alineación centrada
+$paragraphStyleNoSpacing = array('spaceAfter' => 0, 'spaceBefore' => 0, 'spacing' => 0, 'align' => 'center');
+
+// Añadir el nombre del Vice y Cargo centrado
+$section->addText($vice, ['size' => 11], $paragraphStyleNoSpacing);
+$section->addText($cargov, ['size' => 11], $paragraphStyleNoSpacing);
+
+// Añadir la firma "Presidenta CIARP" centrada
+$section->addText('Presidenta CIARP', ['size' => 11], $paragraphStyleNoSpacing);
+
+// Línea vacía
+$section->addText("", [], ['alignment' => Jc::LEFT, 'spaceAfter' => 150]);
+
+// Elaboró y Revisó
+$section->addText('Proyectó: ' . $elaboro, ['size' => 8], $paragraphStyleLeft);
+$section->addText('Revisó: ' . $reviso, ['size' => 8], $paragraphStyleLeft);
+    
+    
+}// termina el if  (si hay informacion para procesar)
+
+// Configurar el nombre del archivo y encabezados para la descarga
+$filename = "Resolucion.docx";
+header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+header('Content-Disposition: attachment;filename="' . $filename . '"');
+header('Cache-Control: max-age=0');
+
+// Guardar el archivo en formato DOCX y enviarlo al navegador
+$writer = IOFactory::createWriter($phpWord, 'Word2007');
+$writer->save('php://output');
+
+exit; // Terminar el script para evitar cualquier salida adicional
+?>

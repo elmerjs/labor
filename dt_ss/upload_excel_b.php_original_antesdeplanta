@@ -1,0 +1,168 @@
+<?php
+require '../conn.php';
+require '../excel/vendor/autoload.php';
+
+use PhpOffice\PhpSpreadsheet\IOFactory;
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $numero_resolucion = $_POST['numero_resolucion'];
+    $Fecha_resolucion = $_POST['Fecha_resolucion'];
+    $Vicerrector = $_POST['Vicerrector'];
+    $Reviso = $_POST['Reviso'];
+    $Elaboro = $_POST['Elaboro'];
+    $Vinculacion = $_POST['Vinculacion'];
+    $Periodo = $_POST['Periodo'];
+    $Vigencia = $_POST['Vigencia'];
+    $Encargo = $_POST['Encargo'];
+    $file = $_FILES['file']['tmp_name'];
+
+    // Insertar datos en la tabla de resolución
+    $sql_resolucion = "INSERT INTO resolucion (numero_resolucion, Fecha_resolucion, Vicerrector, Reviso, Elaboro, Vinculacion, Periodo, Vigencia, Encargo) VALUES ('$numero_resolucion', '$Fecha_resolucion', '$Vicerrector', '$Reviso', '$Elaboro', '$Vinculacion', '$Periodo', '$Vigencia', '$Encargo')";
+   // echo "tabla res: ". $sql_resolucion;
+    if ($conn->query($sql_resolucion) === TRUE) {
+        echo "Resolución creada exitosamente.<br>";
+
+        // Obtener la resolución creada
+        $resolucion_id = $conn->insert_id;
+
+        // Procesar el archivo Excel
+        $spreadsheet = IOFactory::load($file);
+        $worksheet = $spreadsheet->getActiveSheet();
+        $rows = $worksheet->toArray();
+
+        // Saltar la primera fila (encabezados)
+        array_shift($rows);
+
+        // Variables para almacenar el máximo tipo de estudio por cédula y resolución
+        $puntosEstudioMap = [
+            'Doctorado' => 1.5,
+            'Maestría' => 1,
+            'Especialización en medicina humana y odontología' => 1,
+            'Especialización' => 0.5,
+            'Pregrado' => 0,
+            'Pregrado en medicina humana o composición musical' => 0
+        ];
+
+        $docentesData = [];
+foreach ($rows as $rowIndex => $row) {
+    // Definimos las columnas que son OBLIGATORIAS y NO pueden estar vacías/nulas
+    $requiredColumns = [
+        3,  // cedula
+        0,  // facultad
+        1,  // depto
+        4,  // nombre
+        12, // categoria
+        13, // puntosCategoria
+        9,  // anio
+        10, // periodo
+        18, // total
+        // Agrega aquí cualquier otra columna que SIEMPRE deba tener un valor
+    ];
+
+    $missingRequiredColumns = [];
+    foreach ($requiredColumns as $index) {
+        if (!isset($row[$index]) || $row[$index] === NULL || trim((string)$row[$index]) === '') {
+            // Utilizamos trim((string)$row[$index]) === '' para asegurar que no haya espacios en blanco
+            // y que los valores vacíos de Excel también se capturen.
+            // (string) para evitar errores si el valor no es un string.
+            $missingRequiredColumns[] = $index; // Podrías mapear esto a nombres de columna si quieres un mensaje más amigable
+        }
+    }
+
+    if (!empty($missingRequiredColumns)) {
+        echo "Faltan datos en la fila " . ($rowIndex + 1) . " del archivo Excel en las columnas: " . implode(', ', $missingRequiredColumns) . ".<br>";
+        continue; // Pasa a la siguiente fila
+    }
+
+    // Aquí, para los campos que PUEDEN estar vacíos, puedes simplemente usarlos
+    // sin el chequeo estricto de isset() o usando empty() si necesitas un valor por defecto.
+
+    $cedula = $row[3];
+    $facultad = $row[0];
+    $depto = $row[1];
+    $nombre = $row[4];
+    $puntosEstudio = isset($row[14]) ? $row[14] : 0; // Si no está, asigna 0 o null
+    $puntosestudiop = isset($row[15]) ? $row[15] : 0; // Si no está, asigna 0 o null
+
+    $titulo = isset($row[7]) ? $row[7] : ''; // Si no está, asigna cadena vacía
+    
+    $categoria = preg_replace('/^Categoría\s*/', '', $row[12]);
+    $puntosCategoria = $row[13];
+    $puntosExperiencia = isset($row[16]) ? $row[16] : 0; // Si no está, asigna 0 o null
+    $anio = $row[9];
+    $periodo = $row[10];
+    
+    // Aquí es donde "Producción" entra en juego. Si puede estar vacío, no lo incluyas en $requiredColumns
+    // y maneja su posible ausencia aquí.
+    $produccion = isset($row[6]) ? $row[6] : ''; // Asigna cadena vacía si no existe
+    $puntos_produccion = isset($row[17]) ? $row[17] : 0; // Asigna 0 si no existe
+    $total = $row[18];
+
+    if (!isset($docentesData[$cedula])) {
+        $docentesData[$cedula] = [];
+    }
+
+    $docentesData[$cedula][] = [
+        'Resolucion' => $resolucion_id,
+        'cedula' => $cedula,
+        'Facultad' => $facultad,
+        'Depto' => $depto,
+        'nombre' => $nombre,
+        'Puntosestudio' => $puntosEstudio,
+        'titulo' => $titulo,
+        'categoria' => $categoria,
+        'puntoscategoria' => $puntosCategoria,
+        'puntosexper' => $puntosExperiencia,
+        'anio' => $anio,
+        'periodo' => $periodo,
+        'produccion' => $produccion,
+        'puntosproduccion' => $puntos_produccion,
+        'puntosestudiop' => $puntosestudiop,
+        'total' => $total
+    ];
+}
+
+        foreach ($docentesData as $cedula => $data) {
+           
+           
+
+            foreach ($data as &$entry) {
+          $entry['nombre'] = mb_strtoupper($entry['nombre'], 'UTF-8');
+
+                    
+                $sql_docentes = "INSERT INTO docentes (Resolucion, cedula, Facultad, Depto, nombre, Puntosestudio, puntosestudiop, titulo, categoria, puntoscategoria, puntosexper, anio, periodo, produccion_academica, tipo, ambito, medio, fechadiv, numautores, porc_eva, puntosprodasig, resolproduccion, asignado, PuntosestudioCalc) 
+                                VALUES (
+                                    '{$entry['Resolucion']}', 
+                                    '{$entry['cedula']}', 
+                                    '{$entry['Facultad']}', 
+                                    '{$entry['Depto']}', 
+                                    '{$entry['nombre']}', 
+                                    '{$entry['Puntosestudio']}', 
+                                    '{$entry['puntosestudiop']}',
+                                    '{$entry['titulo']}', 
+                                    '{$entry['categoria']}', 
+                                    '{$entry['puntoscategoria']}', 
+                                    '{$entry['puntosexper']}', 
+                                    '{$entry['anio']}', 
+                                    '{$entry['periodo']}', 
+                                     '{$entry['produccion']}',
+                                     NULL, NULL, NULL, NULL, NULL, NULL, '{$entry['puntosproduccion']}',
+                                      NULL, '{$entry['total']}', 
+                                   NULL)";
+
+               // echo "tabla docentes: ". $sql_docentes;
+                if ($conn->query($sql_docentes) !== TRUE) {
+                    echo "Error al insertar docente: " . $conn->error . "<br>";
+                }
+            }
+        }
+
+        echo "Datos de docentes insertados correctamente.";
+    } else {
+        echo "Error: " . $sql_resolucion . "<br>" . $conn->error;
+    }
+
+    // Cerrar conexión
+    $conn->close();
+}
+?>
