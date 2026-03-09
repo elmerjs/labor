@@ -1,236 +1,261 @@
 <?php
 require './../conn.php';
-
 if ($conn->connect_error) {
     die("Conexión fallida: " . $conn->connect_error);
 }
+require('../include/headerz.php'); 
 ?>
 
-<!doctype html>
-<?php require('../include/headerz.php'); ?>
-<html lang="en">
-<head>
-    <title>Gestión Resoluciones</title>  
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.10.12/css/dataTables.bootstrap.min.css">
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-    <script src="https://cdn.datatables.net/1.10.12/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.10.12/js/dataTables.bootstrap.min.js"></script>
-    <script defer src="https://use.fontawesome.com/releases/v5.15.4/js/all.js"></script>
-    <link rel="stylesheet" href="styles.css">
-</head>
-
 <style>
-     #openModalBtn {
-        background-color: indianred; /* Azul Cobalto */
-        color: white;
-        border: none;
-        padding: 10px 20px;
-        font-size: 16px;
-        border-radius: 5px;
-        cursor: pointer;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        transition: background-color 0.3s ease;
+    .card-dashboard {
+        background: white; border-radius: 24px; padding: 28px;
+        box-shadow: var(--shadow-sm); border: 1px solid var(--border-light);
     }
+    .table-header-actions {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 24px; flex-wrap: wrap; gap: 16px;
+    }
+    .table-header-actions h2 {
+        font-size: 1.6rem; font-weight: 700; color: var(--primary); margin: 0;
+    }
+    .btn-accent-custom {
+        background-color: var(--accent); border: none; color: white;
+        padding: 10px 22px; border-radius: 30px; font-weight: 600; transition: all 0.2s;
+    }
+    .btn-accent-custom:hover { background-color: var(--accent-dark); transform: translateY(-2px); color: white;}
 
-    #openModalBtn:hover {
-        background-color: #003d9c; /* Un tono más oscuro de azul */
+    /* Botones Acción */
+    .action-group { display: flex; gap: 6px; justify-content: center; }
+    .action-btn {
+        width: 36px; height: 36px; border-radius: 10px; display: inline-flex;
+        align-items: center; justify-content: center; color: white;
+        transition: all 0.15s; border: none; text-decoration: none;
+        cursor: pointer;
     }
-    .modal-content {
-        position: relative;
-        top: 50px;
+    .action-btn.excel { background: #1D7E3C; }
+    .action-btn.pdf { background: #DC2626; }
+    .action-btn.word { background: #2563EB; }
+    .action-btn.edit { background: #F59E0B; }
+    .action-btn.audit { background: #7C3AED; }
+    .action-btn.delete { background: #B91C1C; } /* Nuevo botón eliminar */
+    .action-btn:hover { transform: scale(1.1); color: white; }
+
+    /* Tabla */
+    #tablaUsuarios thead th {
+        background-color: var(--primary); color: white; border: none; padding: 12px;
+        text-transform: uppercase; font-size: 0.85rem; text-align: center;
     }
-    table {
-        border-collapse: collapse;
-        width: 100%;
-        font-size: 15px; /* Cambia el tamaño de la letra aquí */
+    #tablaUsuarios thead th:first-child { border-top-left-radius: 10px; }
+    #tablaUsuarios thead th:last-child { border-top-right-radius: 10px; }
+    
+    /* Offcanvas */
+    .offcanvas-header-custom { background-color: var(--primary); color: white; padding: 1rem 1.5rem; }
+    .form-label { font-weight: 600; font-size: 0.85rem; text-transform: uppercase; color: #475569; margin-bottom: 4px; }
+    .btn-close-white { filter: brightness(0) invert(1); }
+
+    /* Dropzone */
+    .dropzone-custom {
+        border: 2px dashed #CBD5E1; border-radius: 20px; padding: 32px 20px;
+        text-align: center; background: #F8FAFC; cursor: pointer; transition: all 0.2s;
     }
-    th, td {
-        border: 1px solid #ddd;
-        padding: 8px;
-    }
-   th {
-        background-color: midnightblue; /* Fondo azul oscuro */
-        color: white; /* Texto blanco */
-        text-align: center; /* Centrar el texto */
-        border-radius: 5px; /* Bordes redondeados */
-        margin: 0 5px; /* Espacio entre columnas */
-        padding: 10px 15px; /* Espacio interno */
-      /*  display: inline-block; /* Hacer que el espacio entre ellos funcione */
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* Sombra ligera */
-    }
-    td {
-    background-color: #fafafa; /* Fondo gris muy tenue */
-    padding: 10px 15px; /* Espacio interno */
-    border: 1px solid white; /* Línea blanca entre campos */
-}
-    #tabla_docentes thead tr:nth-child(2) th {
-        box-shadow: none;
-        border-bottom: 1px solid #dee2e6;
-    }
-    .actions-btn {
-        display: flex;
-        justify-content: center;
-    }
-    .actions-btn a {
-        margin: 0 2px;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-    }
+    .dropzone-custom:hover { border-color: var(--primary); background: #EFF6FF; }
+    .dropzone-custom i { font-size: 2.5rem; color: var(--primary); margin-bottom: 12px; }
 </style>
 
-<body>
-    <br><br>
-    <div class="container">  
-        <div><h3>Consulta Resoluciones</h3></div>
-        <div class="col-lg-12">
-            <table id="tablaUsuarios">
-                <thead class="text-center">
-                    <tr class="text-center">
-                        <th>Resolución</th>
-                        <th>id</th>
-                        <th>Fecha</th>
-                        <th>Vinculación</th>
-                        <th>Vigencia</th>
-       <th>Periodo</th>
+<div class="card-dashboard">
+    <div class="table-header-actions">
+        <h2><i class="fas fa-file-signature me-2" style="color: var(--accent);"></i>Gestión de Resoluciones</h2>
+        <button class="btn btn-accent-custom" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNuevaResolucion">
+            <i class="fas fa-plus-circle me-2"></i>Nueva Resolución
+        </button>
+    </div>
 
-                        <th >Acciones</th>
-                    </tr>
-                </thead>
-                <td></td>
-            </table>   
-        </div>
-        <button id="openModalBtn">Agregar Resolución</button>
-
-        <!-- Modal -->
-        <div id="myModal" class="modal">
-            <div class="modal-content">
-                <span class="close">&times;</span>
-                <form id="resolucionForm" method="post" action="upload_excel_b.php" enctype="multipart/form-data">
-                                         <div class="form-row">
-
-                <div class="form-group col-md-6">
-                        <label for="numero_resolucion" class="control-label">Número de Resolución:</label>
-                        <input type="text" id="numero_resolucion" class="form-control" name="numero_resolucion" required>
-                    </div>
-                <div class="form-group col-md-5">
-                        <label for="Fecha_resolucion" class="control-label">Fecha :</label>
-                        <input type="date" id="Fecha_resolucion" class="form-control" name="Fecha_resolucion" required>
-                    </div>
-                    </div>
-                    <?php  
-                    $queryv = "SELECT * FROM vicerrector";
-                    $resultadv = mysqli_query($conn, $queryv);
-                    ?>
-                                                          <div class="form-row">
-    <div class="form-group col-md-8">
-        <label for="Vicerrector" class="control-label">Vicerrector(a):</label>
-        <select title="Vicerrector" class="form-control" name="Vicerrector" id="Vicerrector">
-            <option value="0">Seleccionar</option> 
-            <?php 
-            while ($listav = mysqli_fetch_array($resultadv)) {
-                echo '<option value="'.$listav['CC'].'">'.$listav['NOMBRE'].'</option>'; 
-            }
-            ?>   
-        </select>  
-    </div>  
-    <div class="form-group col-md-4">
-        <label for="Encargo" class="control-label">Encargo:</label>
-        <select id="Encargo" name="Encargo" class="form-control" required>
-            <option value="No">No</option>
-            <option value="Si">Sí</option>
-        </select>
+    <div class="table-responsive">
+        <table id="tablaUsuarios" class="table table-hover align-middle" style="width:100%">
+            <thead>
+                <tr>
+                    <th>Resolución</th>
+                    <th>ID</th> 
+                    <th>Fecha</th>
+                    <th>Vinculación</th>
+                    <th>Vigencia</th>
+                    <th>Periodo</th>
+                    <th class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
     </div>
 </div>
-          <div class="form-row">
 
-                <div class="form-group col-md-6">
-                        <label for="Elaboro" class="control-label">Elaboró:</label>
-                        <input type="text" id="Elaboro" class="form-control" name="Elaboro" required>
-                    </div>
-                <div class="form-group col-md-6">
-                        <label for="Reviso" class="control-label">Revisó:</label>
-                        <input type="text" id="Reviso" class="form-control" name="Reviso" required>
-                    </div> </div>
-                <div class="form-group col-md-12">
-                        <label for="Vinculacion" class="control-label">Vinculación Docentes:</label>
-                        <select id="Vinculacion" name="Vinculacion" class="form-control" required>
-                            <option value="Catedra">Cátedra</option>
-                            <option value="Ocasional">Ocasional</option>
-                            <option value="Planta">Planta</option>
-                        </select>
-                    </div>
-                      <div class="form-row">
-                <div class="form-group col-md-6">
-                    <label for="Vigencia" class="control-label">Vigencia:</label><span> (año)</span> 
-                    <input type="number" class="form-control" id="Vigencia" name="Vigencia" required>
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasNuevaResolucion" style="width: 450px;">
+    <div class="offcanvas-header offcanvas-header-custom">
+        <h5 class="offcanvas-title m-0 fw-bold"><i class="fas fa-cloud-upload-alt me-2"></i>Procesar Resolución</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+        <form id="resolucionForm" method="post" action="pre_procesar.php" enctype="multipart/form-data">
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">N° Resolución</label>
+                    <input type="text" class="form-control" name="numero_resolucion" required>
                 </div>
-                <div class="form-group col-md-6">
-                    <label for="Periodo" class="control-label">Periodo:</label>
-                    <select id="Periodo" name="Periodo" class="form-control" required>
+                <div class="col-md-6">
+                    <label class="form-label">Fecha</label>
+                    <input type="date" class="form-control" name="Fecha_resolucion" required>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-8">
+                    <label class="form-label">Vicerrector(a)</label>
+                    <select class="form-select" name="Vicerrector" required>
+                        <option value="">Seleccionar...</option>
+                        <?php
+                        $queryv = "SELECT * FROM vicerrector";
+                        $resultadv = mysqli_query($conn, $queryv);
+                        while ($listav = mysqli_fetch_array($resultadv)) {
+                            echo '<option value="'.$listav['CC'].'">'.$listav['NOMBRE'].'</option>';
+                        }
+                        ?>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">¿Encargo?</label>
+                    <select class="form-select" name="Encargo" required>
+                        <option value="No">No</option>
+                        <option value="Si">Sí</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Elaboró</label>
+                    <input type="text" class="form-control" name="Elaboro" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Revisó</label>
+                    <input type="text" class="form-control" name="Reviso" required>
+                </div>
+            </div>
+
+            <hr class="my-3">
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-5">
+                    <label class="form-label">Vinculación</label>
+                    <select class="form-select" name="Vinculacion" required>
+                        <option value="Catedra">Cátedra</option>
+                        <option value="Ocasional">Ocasional</option>
+                        <option value="Planta">Planta</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Vigencia</label>
+                    <input type="number" class="form-control" name="Vigencia" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Periodo</label>
+                    <select class="form-select" name="Periodo" required>
                         <option value="I">I</option>
                         <option value="II">II</option>
                     </select>
                 </div>
             </div>
-                    
-                <div class="form-group col-md-12">
-                        <input type="file" id="file" name="file" accept=".xlsx" class="form-control">
-                    </div>
-                    <div class="form-group text-center">
 
-                        <button  type="submit">Guardar</button></div>
-                </form>
+            <div class="mb-4 mt-3">
+                <label class="form-label text-primary"><i class="fas fa-file-excel me-1"></i> Archivo Excel (Cédulas)</label>
+                <div id="dropzone" class="dropzone-custom" onclick="document.getElementById('file').click();">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <p class="mb-1">Arrastra tu archivo .xlsx aquí</p>
+                    <input type="file" id="file" name="file" accept=".xlsx" style="display: none;" required>
+                    <div id="fileDisplay" class="file-name" style="color: var(--accent);"></div>
+                </div>
             </div>
-        </div>
 
-        <script src="script.js"></script>
-
-        <script>
-            $(document).ready(function(){
-                $("#tablaUsuarios").DataTable({
-                    "processing": true,
-                    "serverSide": true,
-                    "sAjaxSource": "ServerSide/serversideUsuarios.php",
-                    "columnDefs": [
-                        {
-                    "targets": 1, // Índice de la columna ID
-                    "visible": false // Oculta la columna ID
-                },
-                        {
-                            "targets": -1,
-                       "data": function (data, type, row, meta) {
-                    return '<div class="actions-btn">' +
-                        '<a href="../excel_report.php?id=' + data[1] + '" class="btn btn-success btn-sm d-flex justify-content-center align-items-center" title="Generar Excel">' +
-                            '<i class="fas fa-file-excel"></i>' +
-                        '</a>' +
-                        '<a href="../../labor/resolucion.php?id=' + data[1] + '" class="btn btn-danger btn-sm d-flex justify-content-center align-items-center" title="Generar PDF">' +
-                            '<i class="fas fa-file-pdf"></i>' +
-                        '</a>' +
-                        '<a href="../../labor/resolucion_doc.php?id=' + data[1] + '" class="btn btn-primary btn-sm d-flex justify-content-center align-items-center" title="Generar Word">' +
-                            '<i class="fas fa-file-word"></i>' +
-                        '</a>' +
-                        '<a href="../../bdproyectosu/actualizatercero.php?id_tercero=' + data[2] + '" class="btn btn-warning btn-sm d-flex justify-content-center align-items-center" title="Editar">' +
-                            '<i class="fas fa-edit"></i>' +
-                        '</a>' +
-                       
-'<a href="../../labor/auditoria_puntos.php?id=' + data[1] + '" class="btn btn-info btn-sm" title="Auditoría de Puntos" style="background-color: #6f42c1; border-color: #6f42c1;">' +
-    '<i class="fas fa-microscope"></i>' +
-'</a>'
-                    '</div>';
-                }
-                                        },
-                                        {
-                            "targets": 0,
-                            "data": function (data, type, row, meta) {
-                                return '<a href="../listardocentes.php?numero=' + data[1] + '" style="text-decoration:yes;color:#8A0002" class="link">' + data[0] + '</a>';
-                            }
-                        }
-                    ]   
-                }); 
-            });
-        </script>
+            <button type="submit" class="btn w-100 py-3 text-white" style="background-color: var(--primary); font-weight: bold;">
+                <i class="fas fa-cogs me-2"></i> Procesar Resolución
+            </button>
+        </form>
     </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        // DATATABLES
+        var table = $("#tablaUsuarios").DataTable({
+            "processing": true,
+            "serverSide": true,
+            "sAjaxSource": "ServerSide/serversideUsuarios.php", 
+            "order": [[1, "desc"]], 
+            "language": {
+                "url": "//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json"
+            },
+            "columnDefs": [
+                { "targets": 1, "visible": false },
+                {
+                    "targets": -1,
+                    "orderable": false,
+                    "data": function (data, type, row, meta) {
+                        return '<div class="action-group">' +
+                            '<a href="../excel_report.php?id=' + data[1] + '" class="action-btn excel" title="Generar Excel"><i class="fas fa-file-excel"></i></a>' +
+                            // PDF comentado por ahora
+                            // '<a href="../../labor/resolucion.php?id=' + data[1] + '" class="action-btn pdf" title="Generar PDF"><i class="fas fa-file-pdf"></i></a>' +
+                            '<a href="../../labor/resolucion_doc.php?id=' + data[1] + '" class="action-btn word" title="Generar Word"><i class="fas fa-file-word"></i></a>' +
+                            '<button class="action-btn delete" data-id="' + data[1] + '" title="Eliminar"><i class="fas fa-trash-alt"></i></button>' +
+                            '<a href="../../labor/auditoria_puntos.php?id=' + data[1] + '" class="action-btn audit" title="Auditoría Puntos"><i class="fas fa-microscope"></i></a>' +
+                        '</div>';
+                    }
+                },
+                {
+                    "targets": 0,
+                    "data": function (data, type, row, meta) {
+                        return '<a href="../listardocentes.php?numero=' + data[1] + '" style="font-weight: 700; color: var(--accent); text-decoration: none;">' + data[0] + '</a>';
+                    }
+                }
+            ]   
+        });
+
+        // Mostrar nombre de archivo en Dropzone
+        $('#file').on('change', function() {
+            if (this.files.length > 0) {
+                $('#fileDisplay').html('<i class="fas fa-check-circle me-1"></i> ' + this.files[0].name);
+                $('.dropzone-custom').css({'border-color': 'var(--primary)', 'background-color': '#EFF6FF'});
+            }
+        });
+
+        // Eliminar resolución
+        $('#tablaUsuarios tbody').on('click', '.delete', function() {
+            var id = $(this).data('id');
+            if (confirm('¿Está seguro de eliminar esta resolución y todos sus docentes asociados? Esta acción no se puede deshacer.')) {
+                $.ajax({
+                    url: 'eliminar_resolucion.php',
+                    method: 'POST',
+                    data: { id: id },
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.success) {
+                            alert('Resolución eliminada correctamente.');
+                            table.ajax.reload();
+                        } else {
+                            alert('Error: ' + response.message);
+                        }
+                    },
+                    error: function() {
+                        alert('Error de comunicación con el servidor.');
+                    }
+                });
+            }
+        });
+    });
+</script>
+
+</main>
 </body>
 </html>
