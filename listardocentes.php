@@ -28,6 +28,13 @@ $stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $id_res);
 $stmt->execute();
 $docentes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+// ==========================================
+// LÓGICA DEL BOTÓN VOLVER (UX)
+// ==========================================
+$url_volver = "dt_ss/index.php"; // Destino por defecto
+if (isset($_SERVER['HTTP_REFERER']) && strpos($_SERVER['HTTP_REFERER'], 'dashboard.php') !== false) {
+    $url_volver = "dt_ss/dashboard.php";
+}
 ?>
 
 <style>
@@ -123,7 +130,7 @@ $docentes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
             <div class="vr mx-1" style="opacity: 0.15;"></div>
 
-            <a href="dt_ss/index.php" class="btn btn-outline-secondary shadow-sm" style="border-radius: 30px; padding: 8px 20px; font-weight: 500; border-width: 2px;">
+            <a href="<?= $url_volver ?>" class="btn btn-outline-secondary shadow-sm" style="border-radius: 30px; padding: 8px 20px; font-weight: 500; border-width: 2px;">
                 <i class="fas fa-arrow-left me-2"></i>Volver
             </a>
         </div>

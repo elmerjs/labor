@@ -46,7 +46,7 @@ if ($row = $result->fetch_assoc()) {
         $_SESSION['start'] = time();
         $_SESSION['expire'] = $_SESSION['start'] + 3600;
 
-        header('Location: dt_ss/index.php');
+        header('Location: dt_ss/dashboard.php');
         exit;
     } else {
         header('Location: index.php?error=' . urlencode('Contraseña incorrecta'));

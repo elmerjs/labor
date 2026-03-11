@@ -44,24 +44,22 @@ SELECT
     docentes.Depto, 
     docentes.cedula, 
     docentes.nombre, 
-   /* SUM(CASE WHEN docentes.Tipoestudio = 'Pregrado' THEN docentes.PuntosestudioCalc ELSE 0 END) AS puntos_est_pre,*/
-      docentes.Puntosestudio AS puntos_est_pre,
-
-      docentes.puntosestudiop as puntos_est_pos,
-
+    docentes.Puntosestudio AS puntos_est_pre,
+    docentes.puntosestudiop as puntos_est_pos,
     docentes.puntosexper,
     docentes.categoria as categsola,
     SUM(COALESCE(docentes.puntosprodasig, 0)) AS puntos_est_prod,
-     docentes.puntoscategoria as categ,
-    titulo as titu,
-    produccion_academica,
-     docentes.asignado AS total,
-    docentes.email
+    docentes.puntoscategoria as categ,
+    docentes.titulo as titu,
+    docentes.produccion_academica,
+    docentes.asignado AS total,
+    t.email 
 FROM 
     puntos.docentes
-
+LEFT JOIN 
+    puntos.tercero t ON docentes.cedula = t.documento_tercero
 WHERE  
-    puntos.docentes.Resolucion = '$resolucion'
+    docentes.Resolucion = '$resolucion'
 GROUP BY 
     docentes.cedula, 
     docentes.puntosexper,
