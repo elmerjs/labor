@@ -88,21 +88,41 @@ require('../include/headerz.php');
     </div>
 </div>
 
-<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasNuevaResolucion" style="width: 450px;">
+<div class="offcanvas offcanvas-end shadow" tabindex="-1" id="offcanvasNuevaResolucion" aria-labelledby="offcanvasLabel" style="width: 450px; border-left: none;">
+    
     <div class="offcanvas-header offcanvas-header-custom">
-        <h5 class="offcanvas-title m-0 fw-bold"><i class="fas fa-cloud-upload-alt me-2"></i>Procesar Resolución</h5>
+        <h5 class="offcanvas-title m-0 fw-bold" id="offcanvasLabel">
+            <i class="fas fa-cloud-upload-alt me-2"></i>Nueva Resolución
+        </h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
+
     <div class="offcanvas-body">
+        <?php
+        // Cálculos iniciales con PHP para los valores por defecto
+        $fecha_hoy = date('Y-m-d');
+        $anio_actual = date('Y');
+        $mes_actual = date('n'); // Mes del 1 al 12
+        $periodo_actual = ($mes_actual <= 6) ? 'I' : 'II'; // Si es junio o antes, es I, sino II
+        
+        // Obtenemos el nombre del usuario desde la sesión (lo configuramos en check-login.php)
+        $nombre_usuario = isset($_SESSION['name']) ? htmlspecialchars($_SESSION['name']) : '';
+        ?>
+
         <form id="resolucionForm" method="post" action="pre_procesar.php" enctype="multipart/form-data">
+            <input type="hidden" name="origen" value="index">
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
                     <label class="form-label">N° Resolución</label>
-                    <input type="text" class="form-control" name="numero_resolucion" required>
+                    <input type="text" class="form-control" name="numero_resolucion" autofocus required>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Fecha</label>
-                    <input type="date" class="form-control" name="Fecha_resolucion" required>
+                    <label class="form-label">Fecha 
+                        <span style="color: #e06666; font-size: 0.75rem; font-weight: bold;" title="Verifique que coincida con el PDF">
+                        <i class="fas fa-exclamation-triangle"></i> ¡Verificar!
+                        </span>
+                      </label>
+                    <input type="date" class="form-control" name="Fecha_resolucion" value="<?= $fecha_hoy ?>" required>
                 </div>
             </div>
 
@@ -115,7 +135,9 @@ require('../include/headerz.php');
                         $queryv = "SELECT * FROM vicerrector";
                         $resultadv = mysqli_query($conn, $queryv);
                         while ($listav = mysqli_fetch_array($resultadv)) {
-                            echo '<option value="'.$listav['CC'].'">'.$listav['NOMBRE'].'</option>';
+                            // Si el nombre contiene "Aida" o "AIDA", lo marcamos como seleccionado
+                            $selected = (stripos($listav['NOMBRE'], 'Aida') !== false) ? 'selected' : '';
+                            echo '<option value="'.$listav['CC'].'" '.$selected.'>'.$listav['NOMBRE'].'</option>';
                         }
                         ?>
                     </select>
@@ -123,7 +145,7 @@ require('../include/headerz.php');
                 <div class="col-md-4">
                     <label class="form-label">¿Encargo?</label>
                     <select class="form-select" name="Encargo" required>
-                        <option value="No">No</option>
+                        <option value="No" selected>No</option>
                         <option value="Si">Sí</option>
                     </select>
                 </div>
@@ -132,11 +154,11 @@ require('../include/headerz.php');
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
                     <label class="form-label">Elaboró</label>
-                    <input type="text" class="form-control" name="Elaboro" required>
+                    <input type="text" class="form-control" name="Elaboro" value="<?= $nombre_usuario ?>" required>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Revisó</label>
-                    <input type="text" class="form-control" name="Reviso" required>
+                    <input type="text" class="form-control" name="Reviso" value="Marjhory Castro" required>
                 </div>
             </div>
 
@@ -153,13 +175,13 @@ require('../include/headerz.php');
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Vigencia</label>
-                    <input type="number" class="form-control" name="Vigencia" required>
+                    <input type="number" class="form-control" name="Vigencia" value="<?= $anio_actual ?>" required>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Periodo</label>
                     <select class="form-select" name="Periodo" required>
-                        <option value="I">I</option>
-                        <option value="II">II</option>
+                        <option value="I" <?= ($periodo_actual == 'I') ? 'selected' : '' ?>>I</option>
+                        <option value="II" <?= ($periodo_actual == 'II') ? 'selected' : '' ?>>II</option>
                     </select>
                 </div>
             </div>
@@ -197,20 +219,29 @@ require('../include/headerz.php');
             "language": {
                 "url": "//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json"
             },
+            // Localiza esta sección en tu index.php
             "columnDefs": [
                 { "targets": 1, "visible": false },
                 {
                     "targets": -1,
                     "orderable": false,
                     "data": function (data, type, row, meta) {
-                        return '<div class="action-group">' +
+                        // 1. Extraemos el rol del usuario desde una variable global o de sesión
+                        // En PHP ya tenemos $_SESSION['rol'], pasémosla a JS
+                        var userRol = "<?php echo $_SESSION['rol']; ?>";
+
+                        var buttons = '<div class="action-group">' +
                             '<a href="../excel_report.php?id=' + data[1] + '" class="action-btn excel" title="Generar Excel"><i class="fas fa-file-excel"></i></a>' +
-                            // PDF comentado por ahora
-                            // '<a href="../../labor/resolucion.php?id=' + data[1] + '" class="action-btn pdf" title="Generar PDF"><i class="fas fa-file-pdf"></i></a>' +
                             '<a href="../../labor/resolucion_doc.php?id=' + data[1] + '" class="action-btn word" title="Generar Word"><i class="fas fa-file-word"></i></a>' +
-                            '<button class="action-btn delete" data-id="' + data[1] + '" title="Eliminar"><i class="fas fa-trash-alt"></i></button>' +
-                            '<a href="../../labor/auditoria_puntos.php?id=' + data[1] + '" class="action-btn audit" title="Auditoría Puntos"><i class="fas fa-microscope"></i></a>' +
-                        '</div>';
+                            '<a href="../../labor/auditoria_puntos.php?id=' + data[1] + '" class="action-btn audit" title="Auditoría Puntos"><i class="fas fa-microscope"></i></a>';
+
+                        // 2. RESTRICCIÓN: Solo añadir el botón de eliminar si es admin
+                        if (userRol === 'admin') {
+                            buttons += '<button class="action-btn delete" data-id="' + data[1] + '" title="Eliminar"><i class="fas fa-trash-alt"></i></button>';
+                        }
+
+                        buttons += '</div>';
+                        return buttons;
                     }
                 },
                 {
@@ -219,7 +250,7 @@ require('../include/headerz.php');
                         return '<a href="../listardocentes.php?numero=' + data[1] + '" style="font-weight: 700; color: var(--accent); text-decoration: none;">' + data[0] + '</a>';
                     }
                 }
-            ]   
+            ]  
         });
 
         // Mostrar nombre de archivo en Dropzone

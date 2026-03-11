@@ -23,7 +23,7 @@ if (!isset($_SESSION['loggedin'])) {
     <div class="mensaje">
         <h2><i class="fas fa-lock"></i> Acceso Restringido</h2>
         <p>Necesita iniciar sesión para acceder a esta página.</p>
-        <a href="../index.html">Iniciar Sesión</a>
+        <a href="../index.php">Iniciar Sesión</a>
     </div>
 </body>
 </html>';
@@ -50,7 +50,7 @@ if ($now > $_SESSION['expire']) {
     <div class="mensaje">
         <h2><i class="fas fa-hourglass-end"></i> Sesión Expirada</h2>
         <p>Su sesión ha expirado. Por favor, inicie sesión nuevamente.</p>
-        <a href="../index.html">Iniciar Sesión</a>
+        <a href="../index.php">Iniciar Sesión</a>
     </div>
 </body>
 </html>';
@@ -188,14 +188,14 @@ if ($now > $_SESSION['expire']) {
             <i class="fas fa-user-circle"></i>
             <span><?= htmlspecialchars($_SESSION['name']) ?></span>
         </div>
-        <a href="../../logout.php" class="logout-btn"><i class="fas fa-sign-out-alt me-1"></i> Salir</a>
+        <a href="../logout.php" class="logout-btn"><i class="fas fa-sign-out-alt me-1"></i> Salir</a>
     </div>
 </header>
 
 <aside class="sidebar" id="sidebar">
     <ul class="sidebar-menu">
         <li class="sidebar-item">
-            <a href="#" class="sidebar-link"><i class="fas fa-home"></i> Inicio</a>
+            <a href="/labor/dt_ss/dashboard.php" class="sidebar-link"><i class="fas fa-home"></i> Dashboard</a>
         </li>
         <li class="sidebar-item">
             <a href="/labor/dt_ss/index.php" class="sidebar-link"><i class="fas fa-file-signature"></i> Resoluciones</a>
@@ -206,6 +206,11 @@ if ($now > $_SESSION['expire']) {
         <li class="sidebar-item">
             <a href="#" class="sidebar-link"><i class="fas fa-chart-bar"></i> Reportes</a>
         </li>
+        <?php if ($_SESSION['rol'] === 'admin'): ?>
+<li class="sidebar-item">
+    <a href="/labor/dt_ss/admin_usuarios.php" class="sidebar-link"><i class="fas fa-user-check"></i> Aprobar Usuarios</a>
+</li>
+<?php endif; ?>
     </ul>
 </aside>
 

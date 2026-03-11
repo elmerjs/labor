@@ -99,31 +99,40 @@ $docentes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 </style>
 
 <div class="container-fluid px-4">
-    <div class="d-flex justify-content-between align-items-center mb-4 mt-2">
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-3 flex-wrap gap-3">
         <div>
             <h2 class="fw-bold mb-0" style="color: var(--uc-blue);">
-                <i class="fas fa-users-cog me-2"></i>Docentes <?= htmlspecialchars($vinculacion_res) ?>
+                <i class="fas fa-file-signature me-2"></i>Resolución <?= htmlspecialchars($numero_resolucion_res) ?> | <?= $fecha_res ?> <span style="font-weight: 500; opacity: 0.85;">(Profesores <?= htmlspecialchars($vinculacion_res) ?>)</span>
             </h2>
-            <span class="badge-res mt-2 d-inline-block">
-                <i class="fas fa-file-alt me-1"></i> Res. <?= htmlspecialchars($numero_resolucion_res) ?> | <?= $fecha_res ?>
-            </span>
         </div>
-        <a href="dt_ss/index.php" class="btn btn-outline-secondary rounded-pill px-4">
-            <i class="fas fa-arrow-left me-2"></i>Volver
-        </a>
+        
+        <div class="d-flex gap-2 flex-wrap">
+            <button id="enviarEmails" class="btn shadow-sm" style="background-color: #0F172A; color: white; border-radius: 30px; padding: 8px 20px; font-weight: 600;" title="Enviar correos a los seleccionados">
+                <i class="fas fa-paper-plane me-2 text-info"></i>Notificar
+            </button>
+
+            <div class="vr mx-1" style="opacity: 0.15;"></div>
+            
+            <a href="resolucion_doc.php?id=<?= $id_res ?>" class="btn shadow-sm" style="background-color: #2563EB; color: white; border-radius: 30px; padding: 8px 20px; font-weight: 500;" title="Descargar documento Word" target="_blank">
+                <i class="fas fa-file-word me-2"></i>Word
+            </a>
+            
+            <a href="excel_report.php?id=<?= $id_res ?>" class="btn shadow-sm" style="background-color: #1D7E3C; color: white; border-radius: 30px; padding: 8px 20px; font-weight: 500;" title="Descargar reporte Excel" target="_blank">
+                <i class="fas fa-file-excel me-2"></i>Excel
+            </a>
+
+            <div class="vr mx-1" style="opacity: 0.15;"></div>
+
+            <a href="dt_ss/index.php" class="btn btn-outline-secondary shadow-sm" style="border-radius: 30px; padding: 8px 20px; font-weight: 500; border-width: 2px;">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
     </div>
 
     <div id="alert-container"></div>
 
     <div class="card-dashboard">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <button id="enviarEmails" class="btn-email">
-                <i class="fas fa-paper-plane me-2"></i>Notificar Seleccionados
-            </button>
-            <div class="text-muted small">
-                <i class="fas fa-info-circle me-1 text-primary"></i> <b>Haga un clic</b> sobre un correo electrónico para editarlo. Presione Enter para guardar.
-            </div>
-        </div>
+     
 
         <div class="table-responsive">
             <table id="tabla_docentes" class="table table-hover align-middle w-100 table-docentes">
@@ -171,7 +180,6 @@ $docentes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         </div>
     </div>
 </div>
-
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
@@ -180,7 +188,7 @@ $docentes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $(document).ready(function() {
         // Inicializar DataTable
         var table = $('#tabla_docentes').DataTable({
-            "pageLength": 25,
+            "pageLength": 10,
             "language": { "url": "//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json" },
             "columnDefs": [ { "orderable": false, "targets": [0, 11] } ]
         });

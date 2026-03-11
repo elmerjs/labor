@@ -1,0 +1,4 @@
+*.xlsx 
+*.xls 
+dt_ss/temp/ 
+dt_ss/temp_downloads/ 

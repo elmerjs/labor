@@ -252,7 +252,7 @@ try:
     # =========================================================================
     # 3. PANDAS: PROCESAR EXCEL
     # =========================================================================
-    print("\n🔀 Reconstruyendo columnas con lógica de Cátedra/Ocasional...", flush=True)
+    print("\n🔀 Procesando el Excel descargado...", flush=True)
     
     import warnings
     warnings.filterwarnings("ignore", category=FutureWarning)
@@ -265,79 +265,103 @@ try:
     col_cedula = df_full.columns[3]
     df_filtrado = df_full[df_full[col_cedula].astype(str).str.strip().isin(cedulas_lista)].copy()
 
-    # --- FUNCIONES DE EXTRACCIÓN (igual que antes) ---
-    def extraer_valor(texto, etiqueta):
-        patron = fr"(?<!OID\s)\b{etiqueta}\s*:\s*([^\n\r\t,]+)"
-        match = re.search(patron, str(texto))
-        return match.group(1).strip() if match else ""
+    # --- FRENO: si no hay registros, abortar ---
+    if df_filtrado.empty:
+        print("❌ No se encontraron registros para las cédulas proporcionadas. Verifique que las cédulas existan en el sistema para el periodo seleccionado.", flush=True)
+        sys.exit(0)
 
-    def obtener_bloque_periodo(texto_puntos, anio_buscado, periodo_buscado):
-        bloques = str(texto_puntos).split('-----------------------------------------------------------------------------')
-        for bloque in bloques:
-            if not bloque.strip(): continue
-            anio_blk = extraer_valor(bloque, "Año")
-            periodo_blk = extraer_valor(bloque, "Periodo")
-            if anio_blk == str(anio_buscado) and str(periodo_buscado) in periodo_blk:
-                return bloque
-        return bloques[0] if bloques else ""
+    # Determinar tipo de vinculación
+    vinculacion_tipo = form_data.get('Vinculacion', '').upper()
 
-    def desglosar_estudios_historico(texto_estudios):
-        pre = 0.0
-        pos = 0.0
-        bloques = str(texto_estudios).split('-----------------------------------------------------------------------------')
-        for bloque in bloques:
-            if not bloque.strip(): continue
-            pts_match = re.search(r'Puntos:\s*([\d\.]+)', bloque)
-            if pts_match:
-                puntos = float(pts_match.group(1))
-                if re.search(r'Pregrado', bloque, re.IGNORECASE): pre += puntos
-                else: pos += puntos
-        return pre, pos
+    if vinculacion_tipo == 'PLANTA':
+        # =====================================================================
+        # Para Planta: no se realiza ninguna extracción adicional.
+        # Se guarda el Excel filtrado tal cual.
+        # =====================================================================
+        archivo_filtrado = os.path.join(DOWNLOAD_DIR, f"Filtrado_{form_data.get('numero_resolucion')}.xlsx")
+        df_filtrado.to_excel(archivo_filtrado, index=False)
+        print(f"✅ Planta: {len(df_filtrado)} registros filtrados, listos para enviar.", flush=True)
 
-    anio_res = form_data.get('Vigencia', '2026') 
-    periodo_res = form_data.get('Periodo', 'I') 
-    periodo_completo = f"{periodo_res}-{anio_res}" 
+    else:
+        # =====================================================================
+        # Para Cátedra y Ocasional: se ejecuta la lógica de extracción de puntos
+        # a partir de la columna 'Puntos' (texto).
+        # =====================================================================
+        print("🔀 Reconstruyendo columnas con lógica de Cátedra/Ocasional...", flush=True)
 
-    for index, row in df_filtrado.iterrows():
-        txt_puntos = str(row['Puntos'])
-        txt_estudios = str(row['Estudios'])
-        
-        txt_estudios_limpio = re.sub(r'Puntos:\s*[\d\.]+', '', txt_estudios)
-        df_filtrado.at[index, 'Estudios'] = txt_estudios_limpio.strip()
+        # --- FUNCIONES DE EXTRACCIÓN (igual que antes) ---
+        def extraer_valor(texto, etiqueta):
+            patron = fr"(?<!OID\s)\b{etiqueta}\s*:\s*([^\n\r\t,]+)"
+            match = re.search(patron, str(texto))
+            return match.group(1).strip() if match else ""
 
-        bloque_actual = obtener_bloque_periodo(txt_puntos, anio_res, periodo_completo)
-        
-        vinculacion = extraer_valor(bloque_actual, "Tipo de Vinculación")
-        categoria = extraer_valor(bloque_actual, "Categoría")
-        pts_cat = float(extraer_valor(bloque_actual, "Puntos Categoría") or 0)
-        pts_est_total = float(extraer_valor(bloque_actual, "Puntos Estudios") or 0)
-        pts_exp = float(extraer_valor(bloque_actual, "Puntos Experiencia") or 0)
-        pts_pro = float(extraer_valor(bloque_actual, "Puntos Producción") or 0)
+        def obtener_bloque_periodo(texto_puntos, anio_buscado, periodo_buscado):
+            bloques = str(texto_puntos).split('-----------------------------------------------------------------------------')
+            for bloque in bloques:
+                if not bloque.strip(): continue
+                anio_blk = extraer_valor(bloque, "Año")
+                periodo_blk = extraer_valor(bloque, "Periodo")
+                if anio_blk == str(anio_buscado) and str(periodo_buscado) in periodo_blk:
+                    return bloque
+            return bloques[0] if bloques else ""
 
-        if "Catedrático" in vinculacion:
-            df_filtrado.at[index, 'Puntos Estudios Pregrado'] = 0
-            df_filtrado.at[index, 'Puntos Estudios Posgrado'] = pts_est_total
-        else:
-            pre_h, pos_h = desglosar_estudios_historico(txt_estudios)
-            if abs((pre_h + pos_h) - pts_est_total) < 0.1:
-                df_filtrado.at[index, 'Puntos Estudios Pregrado'] = pre_h
-                df_filtrado.at[index, 'Puntos Estudios Posgrado'] = pos_h
+        def desglosar_estudios_historico(texto_estudios):
+            pre = 0.0
+            pos = 0.0
+            bloques = str(texto_estudios).split('-----------------------------------------------------------------------------')
+            for bloque in bloques:
+                if not bloque.strip(): continue
+                pts_match = re.search(r'Puntos:\s*([\d\.]+)', bloque)
+                if pts_match:
+                    puntos = float(pts_match.group(1))
+                    if re.search(r'Pregrado', bloque, re.IGNORECASE): pre += puntos
+                    else: pos += puntos
+            return pre, pos
+
+        anio_res = form_data.get('Vigencia', '2026') 
+        periodo_res = form_data.get('Periodo', 'I') 
+        periodo_completo = f"{periodo_res}-{anio_res}" 
+
+        for index, row in df_filtrado.iterrows():
+            txt_puntos = str(row['Puntos'])
+            txt_estudios = str(row['Estudios'])
+            
+            txt_estudios_limpio = re.sub(r'Puntos:\s*[\d\.]+', '', txt_estudios)
+            df_filtrado.at[index, 'Estudios'] = txt_estudios_limpio.strip()
+
+            bloque_actual = obtener_bloque_periodo(txt_puntos, anio_res, periodo_completo)
+            
+            vinculacion = extraer_valor(bloque_actual, "Tipo de Vinculación")
+            categoria = extraer_valor(bloque_actual, "Categoría")
+            pts_cat = float(extraer_valor(bloque_actual, "Puntos Categoría") or 0)
+            pts_est_total = float(extraer_valor(bloque_actual, "Puntos Estudios") or 0)
+            pts_exp = float(extraer_valor(bloque_actual, "Puntos Experiencia") or 0)
+            pts_pro = float(extraer_valor(bloque_actual, "Puntos Producción") or 0)
+
+            if "Catedrático" in vinculacion:
+                df_filtrado.at[index, 'Puntos Estudios Pregrado'] = 0
+                df_filtrado.at[index, 'Puntos Estudios Posgrado'] = pts_est_total
             else:
-                df_filtrado.at[index, 'Puntos Estudios Pregrado'] = pts_est_total
-                df_filtrado.at[index, 'Puntos Estudios Posgrado'] = 0
+                pre_h, pos_h = desglosar_estudios_historico(txt_estudios)
+                if abs((pre_h + pos_h) - pts_est_total) < 0.1:
+                    df_filtrado.at[index, 'Puntos Estudios Pregrado'] = pre_h
+                    df_filtrado.at[index, 'Puntos Estudios Posgrado'] = pos_h
+                else:
+                    df_filtrado.at[index, 'Puntos Estudios Pregrado'] = pts_est_total
+                    df_filtrado.at[index, 'Puntos Estudios Posgrado'] = 0
 
-        df_filtrado.at[index, 'Vigencia'] = anio_res
-        df_filtrado.at[index, 'Descripción'] = periodo_completo
-        df_filtrado.at[index, 'Tipo'] = vinculacion
-        df_filtrado.at[index, 'Nombre'] = categoria
-        df_filtrado.at[index, 'Puntos Categoría'] = pts_cat
-        df_filtrado.at[index, 'Puntos Experiencia'] = pts_exp
-        df_filtrado.at[index, 'Puntos Producción'] = pts_pro
-        df_filtrado.at[index, 'Total Puntos'] = pts_cat + pts_est_total + pts_exp + pts_pro
+            df_filtrado.at[index, 'Vigencia'] = anio_res
+            df_filtrado.at[index, 'Descripción'] = periodo_completo
+            df_filtrado.at[index, 'Tipo'] = vinculacion
+            df_filtrado.at[index, 'Nombre'] = categoria
+            df_filtrado.at[index, 'Puntos Categoría'] = pts_cat
+            df_filtrado.at[index, 'Puntos Experiencia'] = pts_exp
+            df_filtrado.at[index, 'Puntos Producción'] = pts_pro
+            df_filtrado.at[index, 'Total Puntos'] = pts_cat + pts_est_total + pts_exp + pts_pro
 
-    archivo_filtrado = os.path.join(DOWNLOAD_DIR, f"Filtrado_{form_data.get('numero_resolucion')}.xlsx")
-    df_filtrado.to_excel(archivo_filtrado, index=False)
-    print(f"✅ Reconstrucción terminada con éxito. ({len(df_filtrado)} registros)", flush=True)
+        archivo_filtrado = os.path.join(DOWNLOAD_DIR, f"Filtrado_{form_data.get('numero_resolucion')}.xlsx")
+        df_filtrado.to_excel(archivo_filtrado, index=False)
+        print(f"✅ Reconstrucción terminada con éxito. ({len(df_filtrado)} registros)", flush=True)
 
     # =========================================================================
     # 4. ENVIAR A UPLOAD_EXCEL_B.PHP

@@ -2,9 +2,8 @@
 session_start();
 require 'conn.php'; // Asegura que $dbhost, $dbuser, $dbpass, $dbname estén definidos
 
-// Solo aceptar peticiones POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.html');
+    header('Location: dashboard.php');
     exit;
 }
 
@@ -12,42 +11,51 @@ $email = trim($_POST['email'] ?? '');
 $password = $_POST['password'] ?? '';
 
 if (empty($email) || empty($password)) {
-    header('Location: index.html?error=' . urlencode('Correo y contraseña son obligatorios'));
+    header('Location: index.php?error=' . urlencode('Correo y contraseña son obligatorios'));
     exit;
 }
 
-// Conexión segura con MySQLi
 $conn = new mysqli($dbhost, $dbuser, $dbpass, $dbname);
 if ($conn->connect_error) {
-    error_log("Error de conexión: " . $conn->connect_error);
-    header('Location: index.html?error=' . urlencode('Error interno del servidor. Intente más tarde.'));
+    header('Location: index.php?error=' . urlencode('Error de conexión a la base de datos'));
     exit;
 }
 
-// Prepared statement para evitar inyección SQL
-$stmt = $conn->prepare("SELECT Email, Password, Name, DocUsuario FROM users WHERE Email = ?");
+// 1. CORRECCIÓN: Agregamos 'Estado' y 'Rol' a la consulta SQL
+$stmt = $conn->prepare("SELECT Email, Password, Name, DocUsuario, Estado, Rol FROM users WHERE Email = ?");
 $stmt->bind_param("s", $email);
 $stmt->execute();
 $result = $stmt->get_result();
 
 if ($row = $result->fetch_assoc()) {
+    // 2. CORRECCIÓN: Verificamos la contraseña primero
     if (password_verify($password, $row['Password'])) {
-        // Credenciales correctas: crear sesión
+        
+        // 3. CORRECCIÓN: Usamos $row['Estado'] (antes tenías $user que no existía)
+        if ($row['Estado'] !== 'activo') {
+            header("Location: index.php?error=" . urlencode("Su cuenta está pendiente de activación por el administrador."));
+            exit;
+        }
+
+        // Credenciales correctas y cuenta activa: Crear sesión
         $_SESSION['loggedin'] = true;
         $_SESSION['name'] = $row['Name'];
+        $_SESSION['email'] = $row['Email'];
+        $_SESSION['rol'] = $row['Rol']; // Guardamos el rol para el menú
         $_SESSION['docusuario'] = $row['DocUsuario'];
         $_SESSION['start'] = time();
-        $_SESSION['expire'] = $_SESSION['start'] + 3600; // 1 hora de sesión
+        $_SESSION['expire'] = $_SESSION['start'] + 3600;
 
-        // Redirigir al dashboard principal (lista de resoluciones)
         header('Location: dt_ss/index.php');
         exit;
+    } else {
+        header('Location: index.php?error=' . urlencode('Contraseña incorrecta'));
+        exit;
     }
+} else {
+    header('Location: index.php?error=' . urlencode('El correo no está registrado'));
+    exit;
 }
 
-// Si llegamos aquí, las credenciales son incorrectas
-header('Location: index.html?error=' . urlencode('Correo o contraseña incorrectos'));
 $stmt->close();
 $conn->close();
-exit;
-?>
